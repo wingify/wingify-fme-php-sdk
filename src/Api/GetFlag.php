@@ -404,6 +404,9 @@ class GetFlag
         $rollOutRules = FunctionUtil::getSpecificRulesBasedOnType($feature, CampaignTypeEnum::ROLLOUT);
         if (count($rollOutRules) > 0 && !$isEnabled) {
             $megGroupWinnerCampaigns = [];
+            $rolloutRulesToEvaluate = [];
+            $passedRolloutRule = null;
+
             foreach ($rollOutRules as $rule) {
                 $evaluateRuleResult = $ruleEvaluationUtil->evaluateRule(
                     $serviceContainer,
@@ -417,34 +420,67 @@ class GetFlag
                     $isDebuggerUsed
                 );
 
-                if ($evaluateRuleResult['preSegmentationResult']) {
-                    $payload = $evaluateRuleResult['payload'];
+                // Rule passed force/MEG/audience eligibility (preSegmentationResult)
+                $isPreSegmentationPassed = $evaluateRuleResult[Constants::KEY_FORCED_USER_CHECK];
+                if ($isPreSegmentationPassed) {
+                    $whitelistedObject = $evaluateRuleResult['whitelistedObject'];
 
-                    if(!$isDebuggerUsed) {
-                        if(($serviceContainer->getSettingsService()->isGatewayServiceProvided || $serviceContainer->getSettingsService()->isProxyUrlProvided) && $payload !== null) {
-                            ImpressionUtil::SendImpressionForVariationShown($serviceContainer, $payload, $context, $featureKey);
-                        } else {
-                            if($payload !== null) {
+                    // Force On hit — apply rollout experience and skip traffic allocation
+                    if (!DataTypeUtil::isNull($whitelistedObject) && DataTypeUtil::isObject($whitelistedObject) && !empty($whitelistedObject)) {
+                        $forcedVariation = $whitelistedObject['variation'];
+                        $passedRolloutCampaign = new CampaignModel();
+                        $passedRolloutCampaign->modelFromDictionary($rule);
+                        // Set the rollout campaign to enabled
+                        $isEnabled = true;
+                        $decision['isUserPartOfCampaign'] = true;
+                        $shouldCheckForExperimentsRules = true;
+                        $rolloutVariationToReturn = $forcedVariation;
+
+                        // Remember which rollout + variation won for this feature
+                        $evaluatedFeatureMap[$featureKey] = [
+                            'rolloutId' => $rule->getId(),
+                            'rolloutKey' => $rule->getKey(),
+                            'rolloutVariationId' => $forcedVariation->getId(),
+                        ];
+                        $this->updateIntegrationsDecisionObject($passedRolloutCampaign, $forcedVariation, $passedRulesInformation, $decision);
+
+                        // Fire variation shown for this forced rollout when not in debugger mode
+                        $payload = $evaluateRuleResult['payload'];
+                        $hasImpressionPayload = !DataTypeUtil::isNull($payload);
+                        if (!$isDebuggerUsed) {
+                            if (($serviceContainer->getSettingsService()->isGatewayServiceProvided || $serviceContainer->getSettingsService()->isProxyUrlProvided) && $hasImpressionPayload) {
+                                ImpressionUtil::SendImpressionForVariationShown($serviceContainer, $payload, $context, $featureKey);
+                            } elseif ($hasImpressionPayload) {
                                 $batchPayload[] = $payload;
                             }
                         }
+                        if ($hasImpressionPayload) {
+                            $isVariationShownFired = true;
+                        }
+
+                        $ruleStatus[$rule->getRuleKey()] = Constants::RULE_STATUS_PASSED;
+                        break;
                     }
 
+                    // Eligibility passed without Force On — continue to normal traffic allocation
+                    $rolloutRulesToEvaluate[] = $rule;
+                    $passedRolloutRule = $rule;
                     $evaluatedFeatureMap[$featureKey] = [
                         'rolloutId' => $rule->getId(),
                         'rolloutKey' => $rule->getKey(),
-                        'rolloutVariationId' => $rule->getVariations()[0]->getId()
+                        'rolloutVariationId' => $rule->getVariations()[0]->getId(),
                     ];
-                    $ruleStatus[$rule->getRuleKey()] = "Passed";
+                    $ruleStatus[$rule->getRuleKey()] = Constants::RULE_STATUS_PASSED;
                     break;
-                } else {
-                    $ruleStatus[$rule->getRuleKey()] = "Failed";
                 }
+
+                // Rule failed eligibility — try the next rollout rule
+                $ruleStatus[$rule->getRuleKey()] = Constants::RULE_STATUS_FAILED;
             }
 
-            if (isset($evaluatedFeatureMap[$featureKey])) {
+            if (!empty($rolloutRulesToEvaluate) && $passedRolloutRule !== null) {
                 $passedRolloutCampaign = new CampaignModel();
-                $passedRolloutCampaign->modelFromDictionary($rule);
+                $passedRolloutCampaign->modelFromDictionary($passedRolloutRule);
                 $variation = DecisionUtil::evaluateTrafficAndGetVariation($serviceContainer, $passedRolloutCampaign, $context);
 
                 if (DataTypeUtil::isObject($variation) && !empty($variation)) {
@@ -531,10 +567,10 @@ class GetFlag
                             'experimentVariationId' => $evaluateRuleResult['whitelistedObject']['variationId'],
                         ]);
                     }
-                    $ruleStatus[$rule->getRuleKey()] = "Passed";
+                    $ruleStatus[$rule->getRuleKey()] = Constants::RULE_STATUS_PASSED;
                     break;
                 } else {
-                    $ruleStatus[$rule->getRuleKey()] = "Failed";
+                    $ruleStatus[$rule->getRuleKey()] = Constants::RULE_STATUS_FAILED;
                 }
             }
 

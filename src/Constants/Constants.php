@@ -49,7 +49,7 @@ class Constants {
     const DEFAULT_EVENTS_PER_REQUEST = 100;
     const SDK_NAME = 'wingify-fme-php-sdk';
 
-    const SDK_VERSION = '2.15.1';
+    const SDK_VERSION = '2.20.0';
     const AP = 'server';
 
     const SETTINGS = 'settings';
@@ -100,6 +100,13 @@ class Constants {
     const VARIATION_IS_PART_OF_HOLDOUT = 1;
     const VARIATION_NOT_PART_OF_HOLDOUT = 2;
 
+    // Rule evaluation result key — aliases preSegmentationResult for force-user rollout checks
+    const KEY_FORCED_USER_CHECK = 'preSegmentationResult';
+    
+    // Rule status constants
+    const RULE_STATUS_PASSED = 'Passed';
+    const RULE_STATUS_FAILED = 'Failed';
+    
     // Internal events sampling — server runtime defaults
     const INTERNAL_EVENTS_DEFAULT_SAMPLING_PERCENT_SERVER = 10;
     const INTERNAL_EVENTS_DEFAULT_ALWAYS_APPLY_SAMPLING = false;

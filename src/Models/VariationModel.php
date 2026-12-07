@@ -31,6 +31,7 @@ class VariationModel
     private $variables = [];
     private $variations = [];
     private $segments;
+    private $whitelistedSegments;
     private $type;
     private $percentTraffic;
     private $isUserListEnabled;
@@ -51,6 +52,7 @@ class VariationModel
         $this->startRangeVariation = isset($variation->startRangeVariation) ? $variation->startRangeVariation : null;
         $this->endRangeVariation = isset($variation->endRangeVariation) ? $variation->endRangeVariation : null;
         $this->segments = isset($variation->seg) ? $variation->seg : (isset($variation->segments) ? $variation->segments : null);
+        $this->whitelistedSegments = isset($variation->whitelistedSegments) ? $variation->whitelistedSegments : null;
         $this->type = isset($variation->type) ? $variation->type : null;
         $this->percentTraffic = isset($variation->percentTraffic) ? $variation->percentTraffic : null;
         $this->isUserListEnabled = isset($variation->isUserListEnabled) ? $variation->isUserListEnabled : null;
@@ -151,6 +153,27 @@ class VariationModel
 
     public function getSegments() {
         return $this->segments;
+    }
+
+    /**
+     * Returns Force On / Force Off segment DSL for rollout and personalize variations.
+     *
+     * @return mixed|null Whitelisted segments DSL, or null when absent
+     */
+    public function getWhitelistedSegments()
+    {
+        return $this->whitelistedSegments;
+    }
+
+    /**
+     * Sets Force On / Force Off segment DSL for rollout and personalize variations.
+     *
+     * @param mixed|null $whitelistedSegments Whitelisted segments DSL from settings
+     * @return void
+     */
+    public function setWhitelistedSegments($whitelistedSegments)
+    {
+        $this->whitelistedSegments = $whitelistedSegments;
     }
 
     public function getStartRangeVariation() {

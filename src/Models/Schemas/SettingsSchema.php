@@ -64,6 +64,7 @@ class SettingsSchema {
             'name' => ['type' => 'string'],
             'weight' => ['type' => ['number', 'string','double']],
             'segments' => ['type' => 'array', 'optional' => true],
+            'whitelistedSegments' => ['type' => ['array', 'object'], 'optional' => true],
             'variables' => ['type' => 'array', 'schema' => $this->variableObjectSchema, 'optional' => true],
             'startRangeVariation' => ['type' => 'number', 'optional' => true],
             'endRangeVariation' => ['type' => 'number', 'optional' => true],
