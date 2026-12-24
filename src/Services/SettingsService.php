@@ -229,10 +229,12 @@ class SettingsService implements ISettingsService {
                 $this->loggerService->info('SETTINGS_FETCH_SUCCESS');
                 return $settings;
             } else {
+                $this->isSettingsValidOnInit = false;
                 $this->loggerService->error('INVALID_SETTINGS_SCHEMA', ['an' => ApiEnum::INIT]);
                 return null;
             }
         } catch (Exception $e) {
+            $this->isSettingsValidOnInit = false;
             $this->loggerService->error('ERROR_FETCHING_SETTINGS', ['err' => $e->getMessage()], false);
             return null;
         }

@@ -35,6 +35,7 @@ use wingify\Utils\UserIdUtil;
 use wingify\Services\SettingsService;
 use wingify\Utils\AliasingUtil;
 use wingify\Enums\ApiEnum;
+use wingify\Enums\SdkStatusCodeEnum;
 use wingify\Services\ServiceContainer;
 use wingify\Utils\LogPrefixUtil;
 use wingify\Utils\UuidUtil;
@@ -45,6 +46,7 @@ interface IWingifyClient {
     public function trackEvent(string $eventName, $context, $eventProperties);
     public function setAttribute($attributesOrAttributeValue, $attributeValueOrContext, $context);
     public function setAlias($contextOrUserId, $aliasId);
+    public function getStatus();
 
 }
 
@@ -55,17 +57,36 @@ class WingifyClient implements IWingifyClient {
     private $options;
     private $isAliasingEnabled;
     private $serviceContainer;
+    private $lifecycleStatus; // Current status of this client.
 
     /**
      * @param ServiceContainer|null $serviceContainer Untyped for PHP 7.0 compat; avoids PHP 8.4 implicit-nullable deprecation.
      */
     public function __construct(SettingsModel $settings, array $options, $serviceContainer = null) {
+        $this->lifecycleStatus = SdkStatusCodeEnum::SDK_INITIALIZING;
         $this->options = $options;
         $this->settings = $settings;
         $this->serviceContainer = $serviceContainer;
         $this->storage = $serviceContainer ? $serviceContainer->getStorage() : new Storage();
-        $this->initialize($options, $settings);
         $this->isAliasingEnabled = $options['isAliasingEnabled'] ?? false;
+        try {
+            $this->initialize($options, $settings);
+            $this->lifecycleStatus = $this->resolveLifecycleStatusAfterClientSetup();
+            if ($this->lifecycleStatus === SdkStatusCodeEnum::SDK_INITIALIZED) {
+                $loggerName = LogPrefixUtil::resolveLoggerName($this->options);
+                $this->serviceContainer->getLogManager()->info("{$loggerName} initialized");
+            }
+        } catch (\Throwable $err) {
+            // Setup failed. Keep the client usable and record SDK_INIT_FAILED.
+            $this->lifecycleStatus = SdkStatusCodeEnum::SDK_INIT_FAILED;
+            if ($this->serviceContainer && $this->serviceContainer->getLoggerService()) {
+                $this->serviceContainer->getLoggerService()->error('EXECUTION_FAILED', [
+                    'apiName' => ApiEnum::INIT,
+                    'err' => $err->getMessage(),
+                    'an' => ApiEnum::INIT,
+                ], false);
+            }
+        }
     }
 
     private function initialize(array $options, $settings) {
@@ -83,8 +104,45 @@ class WingifyClient implements IWingifyClient {
         }
         SettingsUtil::setSettingsAndAddCampaignsToRules($settings, $this, $this->serviceContainer->getLogManager());
         $this->serviceContainer->setSettings($this->settings);
-        $loggerName = LogPrefixUtil::resolveLoggerName($this->options);
-        $this->serviceContainer->getLogManager()->info("{$loggerName} initialized");
+    }
+
+    /**
+     * Final client status after setup.
+     *
+     * @return string
+     */
+    private function resolveLifecycleStatusAfterClientSetup()
+    {
+        $settingsService = $this->serviceContainer ? $this->serviceContainer->getSettingsService() : null;
+        if ($settingsService && $settingsService->isSettingsValidOnInit) {
+            return SdkStatusCodeEnum::SDK_INITIALIZED;
+        }
+
+        $validator = $settingsService ? $settingsService->getSettingsSchemaValidator() : null;
+        if ($validator && $validator->isSettingsValid($this->originalSettings)) {
+            return SdkStatusCodeEnum::SDK_INITIALIZED;
+        }
+
+        return SdkStatusCodeEnum::SDK_INIT_FAILED;
+    }
+
+    /**
+     * Returns this client's current init lifecycle status name, e.g. SDK_INITIALIZED.
+     * A new init() does not change it.
+     *
+     * @return string
+     */
+    public function getStatus()
+    {
+        $apiName = ApiEnum::GET_STATUS;
+        try {
+            if ($this->serviceContainer && $this->serviceContainer->getLogManager()) {
+                $this->serviceContainer->getLogManager()->debug("API Called: $apiName");
+            }
+        } catch (\Throwable $error) {
+            // Status reads should still succeed if logging fails.
+        }
+        return $this->lifecycleStatus;
     }
 
     public function getFlag(string $featureKey, $context) {

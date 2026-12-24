@@ -118,6 +118,10 @@ class WingifyBuilder implements IWingifyBuilder
 
         try {
             $settingsArray = $this->settingFileManager->getSettings($force);
+            if (!$settingsArray) {
+                $this->settingFileManager->isSettingsValidOnInit = false;
+                $settingsArray = json_decode('{}');
+            }
             $this->originalSettings = $settingsArray;
             $this->settings = new SettingsModel($settingsArray);
             $this->isSettingsFetchInProgress = false;
@@ -162,7 +166,14 @@ class WingifyBuilder implements IWingifyBuilder
             } catch (\Exception $error) {
                 $errorMessage = $error instanceof \Exception ? $error->getMessage() : 'Unknown error';
                 $this->serviceContainer->getLoggerService()->error('ERROR_FETCHING_SETTINGS', ['err' => $errorMessage]);
-                throw $error;
+                // Fail-soft: keep init able to return a client with SDK_INIT_FAILED.
+                $this->originalSettings = json_decode('{}');
+                $this->settings = new SettingsModel($this->originalSettings);
+                if ($this->settingFileManager) {
+                    $this->settingFileManager->isSettingsValidOnInit = false;
+                    $this->serviceContainer->setSettings($this->settings);
+                }
+                return $this->settings;
             }
         }
     }

@@ -71,8 +71,36 @@ To customize the SDK further, additional parameters can be passed to the `init()
 | `storage`                    | Custom storage connector for persisting user decisions and campaign data.                                                                                   | No           | array     | See [Storage](#storage) section |
 | `logger`                     | Toggle log levels for more insights or for debugging purposes. You can also customize your own transport in order to have better control over log messages. | No           | array     | See [Logger](#logger) section   |
 | `Integrations`         | Callback function for integrating with third-party analytics services.                                              | No           | object      | See [Integrations](#integrations) section |
+| `onStatus`                   | Callback for SDK start updates. Each update is a status name such as `SDK_INITIALIZED`. See [SDK Status](#sdk-status).                                                       | No           | callable  | `function ($status) { ... }`    |
 
 Refer to the [official FME PHP documentation](https://developers.vwo.com/v2/docs/fme-php-install) for additional parameter details.
+
+### SDK Status
+
+Pass `onStatus` to `Wingify::init()` to hear when the SDK starts. You get `SDK_INITIALIZING`, then `SDK_INITIALIZED` if ready, or `SDK_INIT_FAILED` if start failed. If start failed because settings could not be fetched or failed schema validation, `init()` still returns the client. Missing `sdkKey` / `accountId` still returns `null`, and `onStatus` still receives `SDK_INIT_FAILED`. If `onStatus` throws, init still continues.
+
+Call `$client->getStatus()` any time to read the current status. After a good start it stays `SDK_INITIALIZED`. Each `init()` creates an independent client with its own status.
+
+```php
+use wingify\Wingify;
+use wingify\Enums\SdkStatusCodeEnum;
+
+$client = Wingify::init([
+  'sdkKey' => 'your_sdk_key',
+  'accountId' => 'your_account_id',
+  'onStatus' => function ($status) {
+    echo $status . PHP_EOL;
+    // SDK_INITIALIZING, SDK_INITIALIZED, SDK_INIT_FAILED
+  },
+]);
+
+if ($client) {
+  $status = $client->getStatus();
+  if ($status === SdkStatusCodeEnum::SDK_INITIALIZED) {
+    // client is ready
+  }
+}
+```
 
 ### User Context
 

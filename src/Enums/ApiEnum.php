@@ -24,5 +24,6 @@ class ApiEnum {
     const SET_ATTRIBUTE = 'setAttribute';
     const INIT = 'init';
     const SET_ALIAS = 'setAlias';
+    const GET_STATUS = 'getStatus';
 }
 ?>

@@ -20,12 +20,14 @@ namespace wingify;
 
 use wingify\Utils\DataTypeUtil;
 use wingify\Models\SettingsModel;
+use wingify\Models\SdkStatus;
 use Exception;
 use wingify\Services\LoggerService;
 use wingify\Utils\SdkInitAndUsageStatsUtil;
 use wingify\Enums\LogMessagesEnum;
 use wingify\Utils\LogMessageUtil;
 use wingify\Enums\ApiEnum;
+use wingify\Enums\SdkStatusCodeEnum;
 use wingify\Utils\UuidUtil;
 use wingify\Constants\Constants;
 use wingify\Utils\LogPrefixUtil;
@@ -106,6 +108,14 @@ class Wingify
         $instance = null;
         if ($settings) {
             $instance = $builder->build($settings);
+        } else {
+            // Settings fetch failed. Still build a client so callers can read SDK_INIT_FAILED.
+            $emptySettings = json_decode('{}');
+            $builder->setSettings($emptySettings);
+            if ($builder->getSettingsService()) {
+                $builder->getSettingsService()->isSettingsValidOnInit = false;
+            }
+            $instance = $builder->build(new SettingsModel($emptySettings));
         }
 
         return ['instance' => $instance, 'wingifyBuilder' => $builder];
@@ -120,7 +130,11 @@ class Wingify
      */
     public static function init($options = [])
     {
-        self::applyStaticLogPrefix($options);
+        $onStatus = (is_array($options) && isset($options['onStatus'])) ? $options['onStatus'] : null;
+        // Start has begun
+        SdkStatus::notifySdkStatus($onStatus, SdkStatusCodeEnum::SDK_INITIALIZING);
+
+        self::applyStaticLogPrefix(is_array($options) ? $options : []);
 
         $initStartTime = microtime(true) * 1000;
         $apiName = 'init';
@@ -149,8 +163,12 @@ class Wingify
             $builder = $result['wingifyBuilder'];
 
             if (!$instance) {
+                SdkStatus::notifySdkStatus($onStatus, SdkStatusCodeEnum::SDK_INIT_FAILED);
                 return null;
             }
+
+            $statusName = $instance->getStatus();
+            $initSucceeded = $statusName === SdkStatusCodeEnum::SDK_INITIALIZED;
 
             $initTime = (int)((microtime(true) * 1000) - $initStartTime);
             $wasInitializedEarlier = false;
@@ -161,28 +179,31 @@ class Wingify
                 $wasInitializedEarlier = false;
             }
 
-            if (!isset($options['isDebuggerUsed']) || !($options['isDebuggerUsed'])) {
-                if ($builder->getSettingsService()->isSettingsValidOnInit && !$wasInitializedEarlier) {
-                    SdkInitAndUsageStatsUtil::sendSdkInitEvent($builder->serviceContainer);
+            if ($initSucceeded) {
+                if (!isset($options['isDebuggerUsed']) || !($options['isDebuggerUsed'])) {
+                    if (!$wasInitializedEarlier) {
+                        SdkInitAndUsageStatsUtil::sendSdkInitEvent($builder->serviceContainer);
+                    }
+                }
+
+                if (isset($builder->originalSettings->usageStatsAccountId) && $builder->originalSettings->usageStatsAccountId !== null) {
+                    $usageStatsAccountId = $builder->originalSettings->usageStatsAccountId;
+                } else {
+                    $usageStatsAccountId = null;
+                }
+                if ($usageStatsAccountId) {
+                    $settingsFetchTime = $builder->getSettingsService()->settingsFetchTime;
+                    SdkInitAndUsageStatsUtil::sendSDKUsageStatsEvent(
+                        $usageStatsAccountId,
+                        $builder->serviceContainer,
+                        $settingsFetchTime,
+                        $initTime,
+                        $options
+                    );
                 }
             }
 
-            if (isset($builder->originalSettings->usageStatsAccountId) && $builder->originalSettings->usageStatsAccountId !== null) {
-                $usageStatsAccountId = $builder->originalSettings->usageStatsAccountId;
-            } else {
-                $usageStatsAccountId = null;
-            }
-            if ($usageStatsAccountId) {
-                $settingsFetchTime = $builder->getSettingsService()->settingsFetchTime;
-                SdkInitAndUsageStatsUtil::sendSDKUsageStatsEvent(
-                    $usageStatsAccountId,
-                    $builder->serviceContainer,
-                    $settingsFetchTime,
-                    $initTime,
-                    $options
-                );
-            }
-
+            SdkStatus::notifySdkStatus($onStatus, $statusName);
             return $instance;
         } catch (\Throwable $err) {
             $msg = LogMessageUtil::buildMessage(LogMessagesEnum::getErrorMessages()['EXECUTION_FAILED'], [
@@ -192,6 +213,7 @@ class Wingify
             ]);
 
             self::logErrorMessage($msg);
+            SdkStatus::notifySdkStatus($onStatus, SdkStatusCodeEnum::SDK_INIT_FAILED);
             return null;
         }
     }

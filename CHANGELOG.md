@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.25.0] - 2026-12-22
+
+### Added
+
+- SDK init lifecycle status. Pass `onStatus` to `Wingify::init()` for updates, and call `$client->getStatus()` to read the current status. Both return a name from `SdkStatusCodeEnum`, for example `SDK_INITIALIZED`.
+
+  `onStatus` is called with `SDK_INITIALIZING` when start begins. If the SDK is ready, you get `SDK_INITIALIZED`. If start failed, you get `SDK_INIT_FAILED`. If settings cannot be fetched or fail schema validation, `init()` still returns the client, and `$client->getStatus()` returns `SDK_INIT_FAILED`. If setup throws before a client is created, or required options are missing, `init()` returns `null`. After a successful start, `getStatus()` stays `SDK_INITIALIZED`. If `onStatus` throws, init still continues.
+
+  ```php
+  use wingify\Wingify;
+  use wingify\Enums\SdkStatusCodeEnum;
+
+  $wingifyClient = Wingify::init([
+      'sdkKey' => '32-alpha-numeric-sdk-key',
+      'accountId' => '123456',
+      'onStatus' => function ($status) {
+          echo $status . PHP_EOL;
+          // SDK_INITIALIZING, SDK_INITIALIZED, SDK_INIT_FAILED
+      },
+  ]);
+
+  $status = $wingifyClient->getStatus();
+  echo ($status === SdkStatusCodeEnum::SDK_INITIALIZED) ? 'true' : 'false';
+  ```
+
 ## [2.20.0] - 2026-11-10
 
 ### Added
