@@ -23,6 +23,7 @@ class SegmentOperatorValueEnum {
     const NOT = 'not';
     const OR = 'or';
     const CUSTOM_VARIABLE = 'custom_variable';
+    const CUSTOM_ATTRIBUTE = 'custom_attribute';
     const USER = 'user';
     const COUNTRY = 'country';
     const REGION = 'region';

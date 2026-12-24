@@ -674,6 +674,9 @@ class GetFlag
             ));
 
             if(!$isDebuggerUsed) {
+                // Impact analysis reports count both Flag On and Flag Off.
+                ContextModel::attachCustomAttributesForPostSegmentation($context);
+
                 // Construct payload data for tracking the user
                 $networkUtil = new NetworkUtil($serviceContainer);
                 $payload = $networkUtil->getTrackUserPayloadData(

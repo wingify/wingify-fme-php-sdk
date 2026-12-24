@@ -116,9 +116,13 @@ class HoldoutUtil
             $segmentPass = true;
             // if segments are not empty, validate them
             if ((is_array($segments) && !empty($segments)) || (is_object($segments) && !empty((array) $segments))) {
+                // Bind this request's user before evaluation. The stored-holdout path can reach here
+                // before GetFlag calls setContextualData, and the manager is reused across users.
+                $segmentationManager->setContextualData($serviceContainer, $feature, $context);
                 $segmentPass = $segmentationManager->validateSegmentation(
                     $segments,
-                    $context->getCustomVariables() ?: []
+                    $context->getCustomVariables() ?: [],
+                    $context
                 );
             } else {
                 $loggerService->info('HOLDOUT_SEGMENTATION_SKIP', [
@@ -130,6 +134,9 @@ class HoldoutUtil
             // initialize variation id and is in holdout
             $variationId = null;
             $isInHoldout = false;
+
+            // Holdout reports count both IN and NOT IN, so every custom attribute is sent.
+            ContextModel::attachCustomAttributesForPostSegmentation($context);
 
             // if segments got failed, set variation id to not part of holdout
             if (!$segmentPass) {
@@ -239,6 +246,7 @@ class HoldoutUtil
             }
             // add holdout id to updated not in holdout ids
             $updatedNotInHoldoutIds[] = $holdout->getId();
+            ContextModel::attachCustomAttributesForPostSegmentation($context);
 
             // create holdout payload
             $payload = $networkUtil->createHoldoutPayload(

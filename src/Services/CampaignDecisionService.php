@@ -131,13 +131,15 @@ class CampaignDecisionService implements ICampaignDecisionService {
         if (DataTypeUtil::isObject($segments) && !count((array)$segments)) {
             $campaignKey = $campaign->getType() === CampaignTypeEnum::AB ? $campaign->getKey() : $campaign->getName() . '_' . $campaign->getRuleKey();
             $serviceContainer->getLogManager()->debug("For userId: {$context->getId()} of Campaign: {$campaignKey}, segment was missing, hence skipping segmentation");
+            ContextModel::attachCustomAttributesForPostSegmentation($context);
             return true;
         } else {
             $customVariables = $context->getCustomVariables()!=null ? $context->getCustomVariables() : [];
             
             $preSegmentationResult = $serviceContainer->getSegmentationManager()->validateSegmentation(
                 $segments,
-                $customVariables
+                $customVariables,
+                $context
             );
 
             $campaignKey = $campaign->getType() === CampaignTypeEnum::AB ? $campaign->getKey() : $campaign->getName() . '_' . $campaign->getRuleKey();
@@ -146,6 +148,7 @@ class CampaignDecisionService implements ICampaignDecisionService {
                 return false;
             }
             $serviceContainer->getLogManager()->info("Segmentation passed for userId: {$context->getId()} of Campaign: {$campaignKey}");
+            ContextModel::attachCustomAttributesForPostSegmentation($context);
             return true;
         }
     }

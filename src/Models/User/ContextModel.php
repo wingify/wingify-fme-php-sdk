@@ -28,6 +28,7 @@ class ContextModel
     private $userAgent;
     private $ipAddress;
     private $customVariables = [];
+    private $customAttributes = [];
     private $variationTargetingVariables = [];
     private $_wingify;
     private $postSegmentationVariables = [];
@@ -49,6 +50,10 @@ class ContextModel
 
         if (isset($context['customVariables'])) {
             $this->customVariables = $context['customVariables'];
+        }
+
+        if (isset($context['customAttributes'])) {
+            $this->customAttributes = $context['customAttributes'];
         }
 
         if (isset($context['variationTargetingVariables'])) {
@@ -97,6 +102,11 @@ class ContextModel
         return $this->customVariables;
     }
 
+    public function getCustomAttributes()
+    {
+        return $this->customAttributes;
+    }
+
     public function getVariationTargetingVariables()
     {
         return $this->variationTargetingVariables;
@@ -110,6 +120,42 @@ class ContextModel
     public function setCustomVariables($customVariables)
     {
         $this->customVariables = $customVariables;
+    }
+
+    public function setCustomAttributes($customAttributes)
+    {
+        $this->customAttributes = $customAttributes;
+    }
+
+    /**
+     * Add every custom attribute key to the context's post-segmentation variables.
+     *
+     * @param ContextModel $context
+     * @return void
+     */
+    public static function attachCustomAttributesForPostSegmentation($context)
+    {
+        if ($context === null) {
+            return;
+        }
+
+        $customAttributes = $context->getCustomAttributes();
+        if (!is_array($customAttributes) || empty($customAttributes)) {
+            return;
+        }
+
+        $existing = $context->getPostSegmentationVariables();
+        if (!is_array($existing)) {
+            $existing = [];
+        }
+
+        foreach (array_keys($customAttributes) as $key) {
+            if (!in_array($key, $existing, true)) {
+                $existing[] = $key;
+            }
+        }
+
+        $context->setPostSegmentationVariables($existing);
     }
 
     public function setVariationTargetingVariables($variationTargetingVariables)

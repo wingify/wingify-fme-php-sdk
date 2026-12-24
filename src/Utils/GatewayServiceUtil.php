@@ -101,7 +101,7 @@ class GatewayServiceUtil {
     
         // Regular expression pattern to identify relevant segments (without lookbehind)
         $keywordPattern = '/\b(country|region|city|os|device_type|browser_string|ua|browser_version|os_version)\b/';
-        $inlistPattern = '/"custom_variable"\s*:\s*{[^}]*inlist\([^)]*\)/';
+        $inlistPattern = '/"(?:custom_variable|custom_attribute)"\s*:\s*{[^}]*inlist\([^)]*\)/';
     
         foreach ($settings->getFeatures() as $feature) {
             $rules = $feature->getRulesLinkedCampaign();

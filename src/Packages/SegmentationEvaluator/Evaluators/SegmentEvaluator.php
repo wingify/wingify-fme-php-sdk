@@ -44,7 +44,7 @@ class SegmentEvaluator implements Segmentation
         $this->segmentOperandEvaluator = new SegmentOperandEvaluator($serviceContainer);
     }
 
-    public function isSegmentationValid($dsl, $properties)
+    public function isSegmentationValid($dsl, $properties, $customAttributes = null, $evaluationContext = null)
     {
         $keyValue = $this->getKeyValue($dsl);
         if ($keyValue === null || !is_array($keyValue) || !isset($keyValue['key']) || !isset($keyValue['value'])) {
@@ -52,16 +52,24 @@ class SegmentEvaluator implements Segmentation
         }
         $operator = $keyValue['key'];
         $subDsl = $keyValue['value'];
+        $storedAttributes = [];
+        if ($this->context && is_array($this->context->getCustomAttributes())) {
+            $storedAttributes = $this->context->getCustomAttributes();
+        }
+        $attributes = $customAttributes !== null ? $customAttributes : $storedAttributes;
+        $activeContext = $evaluationContext !== null ? $evaluationContext : $this->context;
 
         switch ($operator) {
             case SegmentOperatorValueEnum::NOT:
-                return !$this->isSegmentationValid($subDsl, $properties);
+                return !$this->isSegmentationValid($subDsl, $properties, $attributes, $activeContext);
             case SegmentOperatorValueEnum::AND:
-                return $this->every($subDsl, $properties);
+                return $this->every($subDsl, $properties, $attributes, $activeContext);
             case SegmentOperatorValueEnum::OR:
-                return $this->some($subDsl, $properties);
+                return $this->some($subDsl, $properties, $attributes, $activeContext);
             case SegmentOperatorValueEnum::CUSTOM_VARIABLE:
                 return $this->segmentOperandEvaluator->evaluateCustomVariableDSL($subDsl, $properties, $this->context);
+            case SegmentOperatorValueEnum::CUSTOM_ATTRIBUTE:
+                return $this->segmentOperandEvaluator->evaluateCustomVariableDSL($subDsl, $attributes, $activeContext);
             case SegmentOperatorValueEnum::USER:
                 return $this->segmentOperandEvaluator->evaluateUserDSL($subDsl, $properties);
             case SegmentOperatorValueEnum::UA:
@@ -79,7 +87,7 @@ class SegmentEvaluator implements Segmentation
         }
     }
 
-    public function some($dslNodes, $customVariables)
+    public function some($dslNodes, $customVariables, $customAttributes = null, $evaluationContext = null)
     {
         $uaParserMap = [];
         $keyCount = 0;
@@ -153,14 +161,14 @@ class SegmentEvaluator implements Segmentation
                 }
             }
 
-            if ($this->isSegmentationValid($dsl, $customVariables)) {
+            if ($this->isSegmentationValid($dsl, $customVariables, $customAttributes, $evaluationContext)) {
                 return true;
             }
         }
         return false;
     }
 
-    public function every($dslNodes, $customVariables)
+    public function every($dslNodes, $customVariables, $customAttributes = null, $evaluationContext = null)
     {
         $locationMap = [];
         foreach ($dslNodes as $dsl) {
@@ -171,7 +179,7 @@ class SegmentEvaluator implements Segmentation
                 }
                 continue;
             }
-            if (!$this->isSegmentationValid($dsl, $customVariables)) {
+            if (!$this->isSegmentationValid($dsl, $customVariables, $customAttributes, $evaluationContext)) {
                 return false;
             }
         }

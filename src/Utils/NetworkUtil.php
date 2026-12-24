@@ -252,8 +252,6 @@ class NetworkUtil {
         $userId = $context->getId();
         $visitorUserAgent = $context->getUserAgent();
         $ipAddress = $context->getIpAddress();
-        $postSegmentationVariables = $context->getPostSegmentationVariables();
-        $customVariables = $context->getCustomVariables();
 
         $properties = $this->getEventBasePayload($settings, $userId, $context->getSessionId(), $eventName, $visitorUserAgent, $ipAddress);
         if($sessionId != 0) {
@@ -269,13 +267,7 @@ class NetworkUtil {
         $properties['d']['event']['props']['variation'] = $variationId;
         $properties['d']['event']['props']['isFirst'] = 1;
 
-        if (is_array($postSegmentationVariables) && is_array($customVariables)) {
-            foreach ($postSegmentationVariables as $key) {
-                if (array_key_exists($key, $customVariables)) {
-                    $properties['d']['visitor']['props'][$key] = $customVariables[$key];
-                }
-            }
-        }
+        $this->addPostSegmentationVisitorProps($properties, $context);
 
         // Add IP address as a standard attribute if available
         if (!empty($ipAddress) && $ipAddress !== null) {
@@ -983,7 +975,42 @@ class NetworkUtil {
         $properties['d']['event']['props']['isFirst'] = 1;
         $properties['d']['event']['props']['fId'] = $featureId;
 
+        $this->addPostSegmentationVisitorProps($properties, $context);
+
         return $properties;
+    }
+
+    /**
+     * Copies post-segmentation keys onto visitor props.
+     * Custom variables win when the same key exists in custom attributes.
+     *
+     * @param array $properties Event payload whose visitor props will be updated.
+     * @param mixed $context User context that holds custom variables, custom attributes, and post-segmentation keys.
+     * @return void
+     */
+    private function addPostSegmentationVisitorProps(&$properties, $context)
+    {
+        $postSegmentationVariables = $context->getPostSegmentationVariables();
+        if (!is_array($postSegmentationVariables) || empty($postSegmentationVariables)) {
+            return;
+        }
+        if (!isset($properties['d']['visitor']['props']) || !is_array($properties['d']['visitor']['props'])) {
+            return;
+        }
+
+        $customVariables = $context->getCustomVariables();
+        $customAttributes = $context->getCustomAttributes();
+        if (!is_array($customAttributes)) {
+            $customAttributes = [];
+        }
+
+        foreach ($postSegmentationVariables as $key) {
+            if (is_array($customVariables) && array_key_exists($key, $customVariables)) {
+                $properties['d']['visitor']['props'][$key] = $customVariables[$key];
+            } elseif (array_key_exists($key, $customAttributes)) {
+                $properties['d']['visitor']['props'][$key] = $customAttributes[$key];
+            }
+        }
     }
 
     /**

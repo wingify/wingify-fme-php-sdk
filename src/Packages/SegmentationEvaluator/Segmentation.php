@@ -27,10 +27,11 @@ interface Segmentation {
      *
      * @param array $dsl - The domain-specific language defining segmentation rules.
      * @param array $properties - The properties of the entity to be segmented.
-     * @param SettingsModel $settings - The settings model containing configuration details.
+     * @param array|null $customAttributes - Custom attributes for this evaluation. When omitted, the stored context is used.
+     * @param mixed $evaluationContext - User context for this evaluation. When omitted, the stored context is used.
      * @return bool - True if the segmentation is valid, otherwise false.
      */
-    public function isSegmentationValid($dsl, $properties, $settings);
+    public function isSegmentationValid($dsl, $properties, $customAttributes = null, $evaluationContext = null);
 }
 
 ?>

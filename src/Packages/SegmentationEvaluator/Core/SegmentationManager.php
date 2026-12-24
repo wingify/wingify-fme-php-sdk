@@ -34,6 +34,10 @@ use wingify\Enums\ApiEnum;
 class SegmentationManager {
     private $evaluator;
 
+    public function __construct() {
+        $this->evaluator = new SegmentEvaluator();
+    }
+
     /**
      * Attaches an evaluator to the manager, or creates a new one if none is provided.
      * @param SegmentEvaluator|null $evaluator Optional evaluator to attach.
@@ -105,10 +109,23 @@ class SegmentationManager {
      * Validates the segmentation against provided DSL and properties.
      * @param array $dsl The segmentation DSL.
      * @param array $properties The properties to validate against.
+     * @param ContextModel|null $context Optional context for this evaluation.
      * @returns bool True if segmentation is valid, otherwise false.
      */
-    public function validateSegmentation($dsl, $properties) {
-        return $this->evaluator->isSegmentationValid($dsl, $properties); // Delegate to evaluator's method
+    public function validateSegmentation($dsl, $properties, $context = null) {
+        if ($context) {
+            $this->evaluator->context = $context;
+        }
+
+        $customAttributes = null;
+        if ($context) {
+            $customAttributes = $context->getCustomAttributes();
+            if (!is_array($customAttributes)) {
+                $customAttributes = [];
+            }
+        }
+
+        return $this->evaluator->isSegmentationValid($dsl, $properties, $customAttributes, $context);
     }
 }
 

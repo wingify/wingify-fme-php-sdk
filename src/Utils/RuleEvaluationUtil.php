@@ -72,6 +72,10 @@ class RuleEvaluationUtil
                 'experimentKey' => $campaign->getKey(),
                 'experimentVariationId' => $whitelistedObject['variationId'],
             ]);
+
+            // Forced users skip campaign pre-segmentation, so attach custom attributes here.
+            ContextModel::attachCustomAttributesForPostSegmentation($context);
+
             // Send an impression for the variation shown
             if(!$isDebuggerUsed) {
                 $networkUtil = new NetworkUtil($serviceContainer);
